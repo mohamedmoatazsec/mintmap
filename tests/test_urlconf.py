@@ -56,8 +56,9 @@ class UrlListConstructionTests(unittest.TestCase):
         p = one_path(self, self.report, "route:api/token/|web.views.token_signin")
         self.assertEqual(p["entry"]["route"]["dispatched_by"], {"view": "web.dispatch.by_method", "kwarg": "POST"})
         self.assertFalse(p["analysis_complete"])
-        self.assertTrue(any(k.startswith("view_dispatcher_not_analyzed|web/dispatch.py|web.dispatch.by_method")
-                            for k in p["gaps"]), p["gaps"])
+        path = os.path.join("web", "dispatch.py")
+        prefix = f"view_dispatcher_not_analyzed|{path}|web.dispatch.by_method|"
+        self.assertTrue(any(k.startswith(prefix) for k in p["gaps"]), p["gaps"])
         # the dispatcher route itself is an entry too
         self.assertIsNotNone(_route(self.report, "api/token/", "web.dispatch.by_method"))
 

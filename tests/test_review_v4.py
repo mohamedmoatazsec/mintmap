@@ -14,6 +14,7 @@ F6  LoopControlTests         break/continue in unrolled URL loops (and comprehen
 F7  BackendFactorTests       a project backend is judged on its recognised checks only
 F8  LibraryClassTypingTests  all-caps library classes known to the catalog (pyotp TOTP/HOTP, django_otp TOTP)
 """
+import os
 import shutil
 import tempfile
 import textwrap
@@ -208,8 +209,9 @@ class CheckArgumentTests(unittest.TestCase):
             self.assertEqual(p["evidence"]["status"], "check_present_relationship_unproven", name)
             self.assertIn("verification options not statically known", p["evidence"]["checks"][0]["detail"], name)
             self.assertFalse(p["analysis_complete"], name)
-            self.assertTrue(any(k.startswith("check_argument_not_static|shop/views.py|shop.views." + name)
-                                for k in p["gaps"]), (name, p["gaps"]))
+            path = os.path.join("shop", "views.py")
+            prefix = f"check_argument_not_static|{path}|shop.views.{name}|"
+            self.assertTrue(any(k.startswith(prefix) for k in p["gaps"]), (name, p["gaps"]))
 
     def test_wrapper_around_a_disabled_check_is_unfaithful(self):
         p = self.path("through_wrapper")
@@ -594,8 +596,9 @@ class BackendFactorTests(unittest.TestCase):
         p = one_path(self, report, "route:login/|shop.views.mail_login")
         self.assertEqual(p["evidence"]["status"], "check_guards_mint")
         self.assertEqual(set(p["evidence"]["factors"]), {"password"})
-        self.assertTrue(any(k.startswith("unrecognized_check_call|shop/backends.py|shop.backends.MailBackend.authenticate")
-                            for k in p["gaps"]), p["gaps"])
+        path = os.path.join("shop", "backends.py")
+        prefix = f"unrecognized_check_call|{path}|shop.backends.MailBackend.authenticate|"
+        self.assertTrue(any(k.startswith(prefix) for k in p["gaps"]), p["gaps"])
 
     def test_success_exit_guarded_only_by_an_unrecognized_call_is_unverified(self):
         report = scan(self.build("TokenOrPasswordBackend"))

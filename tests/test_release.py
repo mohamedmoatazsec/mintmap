@@ -144,7 +144,8 @@ class FailClosedCliTests(unittest.TestCase):
             os.symlink(secret, os.path.join(self.root, "accounts", "extra.py"))
             r = run("diff", self.root, "--lock", self.lock, "--json", os.path.join(outside, "f.json"))
             self.assertEqual(r.returncode & (128 | 32), 32, r.stdout + r.stderr)   # a parse-failure gap, no crash
-            self.assertIn("accounts/extra.py", r.stdout)
+            extra = os.path.join("accounts", "extra.py")
+            self.assertIn(extra, r.stdout)
             with open(os.path.join(outside, "f.json")) as fh:
                 self.assertNotIn("OUTSIDE_THE_PROJECT", fh.read())
             # dependency files are not read through such a link either, and the coverage record says so
@@ -161,7 +162,7 @@ class FailClosedCliTests(unittest.TestCase):
             self.assertEqual([d["file"] for d in cov["dependency_files_not_read"]], ["requirements-extra.txt"])
             self.assertEqual(cov["dependency_files"], ["requirements.txt"])     # the fixture's own file is read
             self.assertNotIn("OUTSIDE_THE_PROJECT", json.dumps(cov))
-            self.assertIn("accounts/extra.py", [f["file"] for f in cov["parse_failures"]])
+            self.assertIn(extra, [f["file"] for f in cov["parse_failures"]])
             for link in ("accounts/extra.py", "requirements-extra.txt"):    # dangling once `outside` is gone
                 os.remove(os.path.join(self.root, link))
         # special files (a link to /dev/zero or a FIFO) are not regular files: never opened, so no hang or OOM
@@ -211,13 +212,17 @@ class FailClosedCliTests(unittest.TestCase):
 
     def test_closed_output_pipe_exits_128(self):
         self.assertEqual(run("init", self.root, "--lock", self.lock).returncode, 0)
-        p = subprocess.Popen([sys.executable, "-I", CLI, "diff", self.root, "--lock", self.lock],
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        p.stdout.close()                                  # like `mintmap diff | true`
-        err = p.stderr.read().decode()
-        p.stderr.close()
-        self.assertEqual(p.wait(timeout=120), 128, err)
-        self.assertNotIn("Traceback", err)
+        # Exercise both the final buffer flush and an immediate write.
+        for flags in ([], ["-u"]):
+            with self.subTest(flags=flags):
+                args = [sys.executable, "-I", *flags, CLI, "diff", self.root, "--lock", self.lock]
+                with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+                    p.stdout.close()  # like `mintmap diff | true`
+                    err = p.stderr.read().decode()
+                    self.assertEqual(p.wait(timeout=120), 128, err)
+                    self.assertIn("output closed", err)
+                    self.assertNotIn("Traceback", err)
+                    self.assertNotIn("Exception ignored", err)
 
     def test_accept_ids_after_options_and_hint(self):
         self.assertEqual(run("init", self.root, "--lock", self.lock).returncode, 0)
@@ -342,6 +347,21 @@ def _action_step_script():
     return "\n".join(body) + "\n"
 
 
+def _action_bash():
+    # The WSL launcher in System32 cannot run this native Windows test.
+    if os.name == "nt":
+        git = shutil.which("git")
+        if git:
+            bash = os.path.join(os.path.dirname(os.path.dirname(git)), "bin", "bash.exe")
+            if os.path.isfile(bash):
+                return bash
+        system = os.path.join(os.environ.get("SystemRoot", "C:/Windows"), "System32")
+        path = os.pathsep.join(p for p in os.get_exec_path()
+                               if os.path.normcase(p) != os.path.normcase(system))
+        return shutil.which("bash", path=path)
+    return shutil.which("bash")
+
+
 class ActionTests(unittest.TestCase):
     def test_every_python_call_in_action_is_isolated_and_nothing_is_installed(self):
         with open(ACTION) as fh:
@@ -354,8 +374,10 @@ class ActionTests(unittest.TestCase):
         for uses in re.findall(r"uses:\s*(\S+)", text):
             self.assertRegex(uses, r"@[0-9a-f]{40}$", "pin actions to a full commit SHA")
 
-    @unittest.skipUnless(shutil.which("bash"), "needs bash")
     def test_action_step(self):
+        bash = _action_bash()
+        if not bash:
+            self.skipTest("needs Bash (Git Bash on Windows)")
         script = _action_step_script()
         tmp = tempfile.mkdtemp(prefix="mintmap-action-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
@@ -367,7 +389,11 @@ class ActionTests(unittest.TestCase):
             env = dict(PATH=os.environ.get("PATH", "/usr/bin:/bin"), ACTION_PATH=PROTO, MM_PYTHON=sys.executable,
                        MM_PROJECT=".", MM_LOCK=lock, MM_LIBS="", MM_FAIL_ON=fail_on, RUNNER_TEMP=tmp,
                        GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary)
-            r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=project,
+            if os.name == "nt":
+                env["SystemRoot"] = os.environ["SystemRoot"]
+                for key in ("ACTION_PATH", "MM_PYTHON", "RUNNER_TEMP", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
+                    env[key] = env[key].replace(os.sep, "/")
+            r = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=project,
                                env=env, capture_output=True, text=True, timeout=180)
             return r, read(tmp, "out"), read(tmp, "summary")
 
