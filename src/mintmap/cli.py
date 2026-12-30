@@ -14,6 +14,7 @@ Exit code 128 means MintMap could not run (bad arguments, lock or catalog, or an
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import sys
@@ -133,6 +134,21 @@ def _one_line(text: object) -> str:
     """Text from the analysed code on one output line: control, format and line-separator characters are escaped,
     so a string in a pull request cannot start a line that CI runners read as a command (for example `::error::`)."""
     return "".join(ch if ch.isprintable() else ch.encode("unicode_escape").decode("ascii") for ch in str(text))
+
+
+def _output(text: str | None = None) -> None:
+    """Write a line, or flush the final buffer before returning the exit code."""
+    try:
+        if text is None:
+            sys.stdout.flush()
+        else:
+            print(text)
+    except OSError as exc:
+        # Windows can report EINVAL on either write or flush when a pipe closes.
+        # Only translate errors from stdout, never from the project or lock file.
+        if os.name == "nt" and exc.errno == errno.EINVAL:
+            raise BrokenPipeError from exc
+        raise
 
 
 def _lock_file_problem(lock_path: str):
@@ -273,13 +289,13 @@ def run_accept(args, lock_path: str) -> int:
         e["review_status"] = "accepted"
         e["reviewer"] = args.reviewer
         e["policy_note"] = args.note
-        print(f"accepted {_one_line(e['id'])}")
+        _output(f"accepted {_one_line(e['id'])}")
     with open(lock_path, "w") as fh:
         fh.write(dump(lock))
     left = sum(1 for e in entries if e.get("review_status") != "accepted")
-    print(f"{len(chosen)} entr{'y' if len(chosen) == 1 else 'ies'} accepted; {left} not accepted")
-    print("accept records a decision on the lock as written; it does not re-scan. After a code change run "
-          "`mintmap update` first, and run `mintmap diff` to confirm the lock matches the code.")
+    _output(f"{len(chosen)} entr{'y' if len(chosen) == 1 else 'ies'} accepted; {left} not accepted")
+    _output("accept records a decision on the lock as written; it does not re-scan. After a code change run "
+            "`mintmap update` first, and run `mintmap diff` to confirm the lock matches the code.")
     return 0
 
 
@@ -349,7 +365,7 @@ def main(argv=None) -> int:
         if args.json:
             with open(args.json, "w") as fh:
                 fh.write(dump(report))
-        print(summarize(report, all_gaps=args.all_gaps, queue_only=args.queue_only))
+        _output(summarize(report, all_gaps=args.all_gaps, queue_only=args.queue_only))
         return 0
     if args.cmd == "init":
         if os.path.exists(lock_path) and not args.force:
@@ -357,7 +373,7 @@ def main(argv=None) -> int:
             return EXIT_ERROR
         with open(lock_path, "w") as fh:
             fh.write(dump(build_lock(report)))
-        print(f"wrote {lock_path}: {len(report['paths'])} path(s), all review_status=unreviewed")
+        _output(f"wrote {lock_path}: {len(report['paths'])} path(s), all review_status=unreviewed")
         return 0
     lock = _load_lock(lock_path)
     if lock is None:
@@ -367,17 +383,17 @@ def main(argv=None) -> int:
         with open(lock_path, "w") as fh:
             fh.write(dump(new))
         for n in notes:
-            print(_one_line(n))
-        print(f"updated {lock_path}: {len(new['paths'])} path(s)")
+            _output(_one_line(n))
+        _output(f"updated {lock_path}: {len(new['paths'])} path(s)")
         return 0
     findings, code = diff(lock, report)
     if args.json:
         with open(args.json, "w") as fh:
             fh.write(dump(dict(exit_code=code, findings=findings)))
     for f in findings:
-        print(f"{f['kind'].upper():22} {_one_line(f['path_id'] or '-'):17} {_one_line(f['message'])}")
+        _output(f"{f['kind'].upper():22} {_one_line(f['path_id'] or '-'):17} {_one_line(f['message'])}")
     names = [n for b, n in sorted(BIT_NAMES.items()) if code & b]
-    print(f"exit {code} ({', '.join(names) or 'ok'})")
+    _output(f"exit {code} ({', '.join(names) or 'ok'})")
     return code
 
 
@@ -386,12 +402,13 @@ def entry(argv=None) -> int:
     traceback and exits 128 (MintMap could not run), so a crash never passes as an ordinary finding."""
     try:
         code = main(argv)
-        sys.stdout.flush()      # inside the try: a closed pipe must not surface later as exit 120 at shutdown
+        _output()  # A shutdown flush failure would replace our exit code with 120.
         return code
     except BrokenPipeError:
         # stdout was closed early (`mintmap diff | head`): the result was not shown in full, so it is not a pass
         try:
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            with open(os.devnull, "wb") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
         except OSError:
             pass
         print("mintmap: output closed before MintMap finished writing it", file=sys.stderr)
