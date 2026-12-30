@@ -5,7 +5,7 @@ type: software
 authors:
   - name: "mohamedmoatazsec"
     website: "https://github.com/mohamedmoatazsec"
-version: "0.6.0a2"
+version: "0.6.0a3"
 license: Apache-2.0
 repository-code: "https://github.com/mohamedmoatazsec/mintmap"
 url: "https://github.com/mohamedmoatazsec/mintmap"

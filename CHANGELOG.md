@@ -2,16 +2,19 @@
 
 ## Unreleased
 
+## 0.6.0a3 (experimental)
+
 No change to the analysis, the catalog, fingerprints or the lock format.
 
 - `mintmap scan --all-gaps` lists every gap in the text report (by default the first 40 are listed); the
   "... N more" line now names the option. Report formatting only.
 - `mintmap scan --queue-only` prints only the review queue. The JSON report is unchanged.
+- On Windows, a closed output pipe now exits with code 128 on both buffered and unbuffered writes.
+  Tests check native file paths and use Git Bash for the Action step when available.
 - `action.yml`: the description no longer contains an apostrophe, which the GitHub Marketplace page dropped
   ("MintMap s own coverage"). It now ends "or what MintMap can analyse changes."
 - The author shown on PyPI (`pyproject.toml`) and in `CITATION.cff` is `mohamedmoatazsec`.
-- README and `examples/mintmap.yml`: the Action snippet is pinned to the full commit SHA of the `v0.6.0a2` release,
-  with the tag as a comment, and the README has a PyPI version badge.
+- The README now includes a PyPI version badge and instructions for pinning the Action by commit SHA.
 
 ## 0.6.0a2 (experimental)
 

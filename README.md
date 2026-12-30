@@ -9,7 +9,7 @@
 [![release](https://img.shields.io/github/v/release/mohamedmoatazsec/mintmap?include_prereleases&label=release)](https://github.com/mohamedmoatazsec/mintmap/releases)
 [![PyPI](https://img.shields.io/pypi/v/mintmap)](https://pypi.org/project/mintmap/)
 
-> **Status: experimental (0.6.0a2; the analysis and catalog are those evaluated as 0.6.0a1).** MintMap was built
+> **Status: experimental (0.6.0a3; the analysis and catalog are those evaluated as 0.6.0a1).** MintMap was built
 > on eight open-source Django projects, then frozen and tested on three it had never seen (CVAT, Label Studio,
 > Tandoor). There it linked 28 of 66 credential paths to the right route, pointed to 30 more only indirectly (an
 > unlinked mint, a candidate or a named gap) and missed 8 (12%) with no warning. 43% of the paths it reported were
@@ -131,8 +131,8 @@ Install MintMap in a virtualenv or with pipx (the system Python of current Debia
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
-python -m pip install mintmap                     # or: pipx install mintmap
-# or from the release tag: python -m pip install "git+https://github.com/mohamedmoatazsec/mintmap@v0.6.0a2"
+python -m pip install mintmap==0.6.0a3            # or: pipx install mintmap==0.6.0a3
+# or from the release tag: python -m pip install "git+https://github.com/mohamedmoatazsec/mintmap@v0.6.0a3"
 ```
 
 Then point it at the Django project (the directory that contains `manage.py`) and review what it finds:
@@ -183,15 +183,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Pinned to the full commit SHA of the release (the tag is kept as a comment): a tag can be moved.
-      - uses: mohamedmoatazsec/mintmap@030bf616d4553bb546efbcd08ade12040175a894 # v0.6.0a2
+      # For production, pin this release to its full commit SHA as described below.
+      - uses: mohamedmoatazsec/mintmap@v0.6.0a3
         with:
           project-dir: .
 ```
 
-The snippet pins the full commit SHA of the `v0.6.0a2` tag. To pin another release, look its SHA up with
-`git ls-remote https://github.com/mohamedmoatazsec/mintmap refs/tags/<tag>` and write
-`mohamedmoatazsec/mintmap@<sha> # <tag>`.
+To pin the Action to the exact release commit, look up the SHA with
+`git ls-remote https://github.com/mohamedmoatazsec/mintmap refs/tags/v0.6.0a3` and write
+`mohamedmoatazsec/mintmap@<sha> # v0.6.0a3`.
 
 The job fails on any finding (configurable with `fail-on`; exit 128, "MintMap could not run", always fails) and
 writes a summary table to the job page. The action runs MintMap from its own checkout with `python -I`, so files
