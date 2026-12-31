@@ -17,6 +17,11 @@ inputs:
       them by installing the pull request's dependencies in this job: installing packages can run code from the
       pull request before MintMap runs (see docs/ENFORCEMENT.md).
     default: ""
+  settings:
+    description: >
+      Optional settings module to analyse alone, as a dotted name (for example shop.settings.prod). Use the value
+      the lock was written with. Default is every settings module MintMap finds, except test settings.
+    default: ""
   fail-on:
     description: >
       Exit-code bits that fail the job, as a decimal number from 0 to 255 (bitmask). Default 255 = any finding.
@@ -61,6 +66,7 @@ runs:
         MM_PROJECT: ${{ inputs.project-dir }}
         MM_LOCK: ${{ inputs.lock }}
         MM_LIBS: ${{ inputs.library-path }}
+        MM_SETTINGS: ${{ inputs.settings }}
         MM_FAIL_ON: ${{ inputs.fail-on }}
       run: |
         set +e
@@ -74,6 +80,7 @@ runs:
         args=(diff "$MM_PROJECT" --json "$findings")
         if [ -n "$MM_LOCK" ]; then args+=(--lock "$MM_LOCK"); fi
         if [ -n "$MM_LIBS" ]; then args+=(--library-path "$MM_LIBS"); fi
+        if [ -n "$MM_SETTINGS" ]; then args+=("--settings=$MM_SETTINGS"); fi
         # Text from the pull request appears in MintMap's output; stop the runner from reading workflow commands
         # (`::error::`, `::add-mask::`, ...) in it. The token is random, so the output cannot end the pause.
         stop="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"

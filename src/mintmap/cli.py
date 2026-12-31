@@ -1,10 +1,10 @@
 """MintMap CLI (Django only, standard library only).
 
   mintmap scan   <project_dir> [--json out.json] [--all-gaps] [--queue-only] [--include-tests]
-                 [--library-path DIR]
-  mintmap init   <project_dir> [--lock mintmap.lock] [--force]
-  mintmap update <project_dir> [--lock mintmap.lock]
-  mintmap diff   <project_dir> [--lock mintmap.lock] [--json findings.json]
+                 [--library-path DIR] [--settings MODULE]
+  mintmap init   <project_dir> [--lock mintmap.lock] [--settings MODULE] [--force]
+  mintmap update <project_dir> [--lock mintmap.lock] [--settings MODULE]
+  mintmap diff   <project_dir> [--lock mintmap.lock] [--settings MODULE] [--json findings.json]
   mintmap accept <project_dir> (ID... | --group GROUP | --all) --reviewer NAME [--note TEXT] [--lock mintmap.lock]
   mintmap --version
 
@@ -24,6 +24,7 @@ from .core.analysis import Analysis, TOOL_VERSION
 from .core.catalog import load_catalog, DEFAULT_CATALOG, CatalogError
 from .core.lockfile import build_lock, merge_lock, diff, dump, BIT_NAMES
 from .core.project import DEFAULT_EXCLUDED_DIRS
+from .core.settings_extract import SettingsModuleError
 from .core import review
 
 EXIT_ERROR = 128
@@ -41,7 +42,8 @@ def run_scan(args) -> dict:
     excluded = set(DEFAULT_EXCLUDED_DIRS) | set(args.exclude or [])
     lib = [p for v in (args.library_path or []) for p in v.split(os.pathsep) if p]
     return Analysis(args.project_dir, catalog, excluded_dirs=excluded, fp_depth=args.fingerprint_depth,
-                    chain_limit=args.chain_limit, include_tests=args.include_tests, library_paths=lib).run()
+                    chain_limit=args.chain_limit, include_tests=args.include_tests, library_paths=lib,
+                    settings_module=args.settings).run()
 
 
 def _where(m: dict, entry: dict) -> str:
@@ -317,6 +319,10 @@ def main(argv=None) -> int:
                         help="(v5) directory with library source, read only (site-packages, or a directory of "
                              "unpacked wheels); repeatable or os.pathsep-separated. Used to resolve library view "
                              "aliases, re-exports and class bases. Nothing is imported.")
+        sp.add_argument("--settings", metavar="MODULE",
+                        help="analyse only this settings module (dotted name, for example shop.settings.prod) and "
+                             "what it imports. Default: the modules DJANGO_SETTINGS_MODULE names in the code and, as "
+                             "alternatives, the other settings modules. Use the same value for init, update and diff.")
         sp.add_argument("--json", help="write the full report / findings as JSON")
         if name == "scan":
             sp.add_argument("--all-gaps", action="store_true",
@@ -360,6 +366,9 @@ def main(argv=None) -> int:
         report = run_scan(args)
     except CatalogError as exc:
         print(f"mintmap: catalog error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except SettingsModuleError as exc:
+        print(f"mintmap: --settings: {_one_line(exc)}", file=sys.stderr)
         return EXIT_ERROR
     if args.cmd == "scan":
         if args.json:

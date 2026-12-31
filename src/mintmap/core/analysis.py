@@ -203,7 +203,7 @@ class Entry:
 
 class Analysis:
     def __init__(self, root: str, catalog: Catalog, excluded_dirs=None, fp_depth: int = 4, chain_limit: int = 16,
-                 include_tests: bool = False, library_paths=None):
+                 include_tests: bool = False, library_paths=None, settings_module: str | None = None):
         self.catalog = catalog
         # (v5, R2) read-only library source (--library-path): resolves library aliases / re-exports / bases
         self.lib = LibrarySource(library_paths)
@@ -231,7 +231,7 @@ class Analysis:
         self._heur_models: dict = {}     # (v5 review) heuristic mint symbol -> model with a credential default
         self.gaps: list[Gap] = list(self.p.gaps)
         prefixes = sorted({p for ps in overlay.PACKAGE_SETTING_PREFIXES.values() for p in ps})
-        self.settings = extract_settings(self.p, prefixes)
+        self.settings = extract_settings(self.p, prefixes, only=settings_module)
         self.gaps += self.settings.gaps
         self._wrappers: dict = {}
         self._forms: dict = {}

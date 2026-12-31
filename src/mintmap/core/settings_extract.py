@@ -1087,8 +1087,16 @@ def _settings_family(project: Project, candidates) -> tuple[list, set]:
     return sorted(m for m in family if m not in starred), family
 
 
-def extract_settings(project: Project, prefixes) -> SettingsInfo:
+class SettingsModuleError(ValueError):
+    """The settings module asked for with --settings is not one of the analysed modules."""
+
+
+def extract_settings(project: Project, prefixes, only: str | None = None) -> SettingsInfo:
+    """`only` (--settings): the one settings module to analyse, instead of the ones the code names and their
+    alternatives."""
     info = SettingsInfo()
+    if only is not None and only not in project.modules:
+        raise SettingsModuleError(f"settings module {only!r} is not one of the analysed modules of this project")
     candidates = []
     for mod in project.modules.values():
         names = set()
@@ -1098,7 +1106,7 @@ def extract_settings(project: Project, prefixes) -> SettingsInfo:
         if names & SETTINGS_MARKERS or _settings_classes(mod.tree):
             candidates.append(mod.name)
     leaves, family = _settings_family(project, candidates)
-    dsm = _dsm_literals(project)
+    dsm = _dsm_literals(project) if only is None else [(only, "--settings")]
     chosen = sorted({v for v, _ in dsm if v in project.modules})
     missing = sorted({v for v, _ in dsm if v not in project.modules})
     for m in missing:
@@ -1111,7 +1119,7 @@ def extract_settings(project: Project, prefixes) -> SettingsInfo:
         chosen = sorted(c for c in candidates if c not in starred) or sorted(candidates)
         if len(chosen) > 1:
             info.gaps.append(Gap("settings_module_ambiguous", "-", "settings", ",".join(chosen)))
-    else:
+    elif only is None:
         # (v5 review fix) the deployment may select another settings module through the environment (a
         # Dockerfile, compose file, .env): every other leaf settings module of the project is analysed too, as
         # an alternative (lists united, dicts merged key by key, differing values kept as alternatives), except

@@ -30,7 +30,6 @@ Code that is in no fingerprint can be weakened without a finding.
 |---|---|
 | Hooks named in settings and loaded by a project helper (`load_func(settings.X)`), and adapter classes re-exported from a package `__init__` | [#4](https://github.com/mohamedmoatazsec/mintmap/issues/4) |
 | A settings module that star-imports its base module through a source-root alias: `INSTALLED_APPS`, `MIDDLEWARE`, `AUTHENTICATION_BACKENDS` and `REST_FRAMEWORK` are not read | [#3](https://github.com/mohamedmoatazsec/mintmap/issues/3) |
-| No option to choose one settings module: MintMap analyses the modules that `DJANGO_SETTINGS_MODULE` literals in the code name and, as alternatives, every other leaf settings module except test settings | [#7](https://github.com/mohamedmoatazsec/mintmap/issues/7) |
 
 ## 3. False alarms
 

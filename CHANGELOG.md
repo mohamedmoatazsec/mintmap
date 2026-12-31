@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `--settings <module>` for `scan`, `init`, `update` and `diff`, and a `settings` input for the Action: analyse one
+  settings module instead of every one MintMap finds. A `diff` that analyses other settings modules than the lock is
+  a `coverage_regression`. Without the option the analysis, fingerprints and locks are unchanged.
+
 ## 0.6.0a3 (experimental)
 
 No change to the analysis, the catalog, fingerprints or the lock format.

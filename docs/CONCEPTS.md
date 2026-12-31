@@ -176,8 +176,8 @@ entries, one per group:
 
 A group that is new, removed or changed sets `fingerprint_changed` once, and the finding names the settings that
 changed. MintMap analyses the settings modules that `DJANGO_SETTINGS_MODULE` literals in the code name and, as
-alternatives, every other leaf settings module except test settings. There is no option to choose one settings
-module.
+alternatives, every other leaf settings module except test settings. `--settings <module>` analyses that module
+alone. The lock records the analysed modules, and a `diff` that analyses other ones is a `coverage_regression`.
 
 ## The review queue
 

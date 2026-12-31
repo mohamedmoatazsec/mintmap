@@ -382,12 +382,12 @@ class ActionTests(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="mintmap-action-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
 
-        def step(project, fail_on="255", lock=""):
+        def step(project, fail_on="255", lock="", settings=""):
             out, summary = os.path.join(tmp, "out"), os.path.join(tmp, "summary")
             for p in (out, summary):
                 open(p, "w").close()
             env = dict(PATH=os.environ.get("PATH", "/usr/bin:/bin"), ACTION_PATH=PROTO, MM_PYTHON=sys.executable,
-                       MM_PROJECT=".", MM_LOCK=lock, MM_LIBS="", MM_FAIL_ON=fail_on, RUNNER_TEMP=tmp,
+                       MM_PROJECT=".", MM_LOCK=lock, MM_LIBS="", MM_SETTINGS=settings, MM_FAIL_ON=fail_on, RUNNER_TEMP=tmp,
                        GITHUB_OUTPUT=out, GITHUB_STEP_SUMMARY=summary)
             if os.name == "nt":
                 env["SystemRoot"] = os.environ["SystemRoot"]
@@ -418,6 +418,10 @@ class ActionTests(unittest.TestCase):
             r, out, _ = step(root, fail_on=bad)
             self.assertEqual(r.returncode, 1, bad)
             self.assertNotIn("exit-code", out, bad)        # rejected before MintMap runs
+
+        r, out, _ = step(root, settings="no.such.settings")
+        self.assertIn("exit-code=128", out)
+        self.assertIn("no.such.settings", r.stderr)
 
         # a pull request that weakens the OTP check and plants modules at the repository root
         marker = _planted_checkout(root)

@@ -169,6 +169,13 @@ false alarms were sometimes ranked high and an administrator setting any user's 
 **Optional:** `--library-path <dir>` lets MintMap read library source (still without importing it), which can
 resolve library view aliases in some layouts. In our evaluation it changed no result.
 
+**Optional:** `--settings shop.settings.prod` analyses that settings module alone. By default MintMap analyses the
+modules that `DJANGO_SETTINGS_MODULE` literals in the code name and, as alternatives, every other leaf settings
+module except test settings. Give `init`, `update` and `diff` (or the Action's `settings` input) the same module: a
+`diff` that analyses other settings modules than the lock reports a `coverage_regression`.
+A module that does not exist exits 128. One that exists but holds no settings, such as `shop.urls`, is analysed all
+the same: look for `missing_setting` gaps on `ROOT_URLCONF` and `MIDDLEWARE`, which suggest a wrong module name.
+
 ## GitHub Action
 
 ```yaml
@@ -291,9 +298,7 @@ General causes of the misses found in the latest evaluation (0.6.0a1 on CVAT, La
   their settings (for example `AUTH_LDAP_GLOBAL_OPTIONS`) are in no fingerprint, so weakening them passes `diff` (2
   of the 23 harmful test changes that passed in the latest evaluation).
 - Not modelled: session lifetime and token revocation checks, project view decorators, admin actions as entry
-  points, signed cookies (`set_signed_cookie`) as credentials, multi-request flows. There is no option to choose one
-  settings module: MintMap analyses the modules that `DJANGO_SETTINGS_MODULE` literals in the code name and, as
-  alternatives, every other leaf settings module except test settings.
+  points, signed cookies (`set_signed_cookie`) as credentials, multi-request flows.
 - Django only. Library knowledge covers Django auth, DRF, SimpleJWT, knox, djoser, dj-rest-auth, django-allauth,
   social-auth, django-otp, two-factor-auth, sesame, oauth-toolkit and a few more (about 15 packages). Other
   libraries usually show up as gaps, but not always.
