@@ -183,15 +183,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # For production, pin this release to its full commit SHA as described below.
-      - uses: mohamedmoatazsec/mintmap@v0.6.0a3
+      # Pin the Action to the release commit so moving a tag cannot change the code that runs.
+      - uses: mohamedmoatazsec/mintmap@e9bd201dad238261948adf832f99306cfa2cc425 # v0.6.0a3
         with:
           project-dir: .
 ```
 
-To pin the Action to the exact release commit, look up the SHA with
-`git ls-remote https://github.com/mohamedmoatazsec/mintmap refs/tags/v0.6.0a3` and write
-`mohamedmoatazsec/mintmap@<sha> # v0.6.0a3`.
+The example pins the Action to the commit for `v0.6.0a3`. To verify the SHA, run
+`git ls-remote https://github.com/mohamedmoatazsec/mintmap refs/tags/v0.6.0a3`.
 
 The job fails on any finding (configurable with `fail-on`; exit 128, "MintMap could not run", always fails) and
 writes a summary table to the job page. The action runs MintMap from its own checkout with `python -I`, so files
