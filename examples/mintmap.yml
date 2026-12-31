@@ -19,8 +19,8 @@ jobs:
           persist-credentials: false
       # Keep this job free of code from the pull request: do not install the project's dependencies or run its
       # tests here before MintMap (see docs/ENFORCEMENT.md, section 4). MintMap needs neither.
-      # For production, replace the release tag with its full commit SHA.
+      # Pin the Action to the release commit. To verify the SHA, run:
       # git ls-remote https://github.com/mohamedmoatazsec/mintmap refs/tags/v0.6.0a3
-      - uses: mohamedmoatazsec/mintmap@v0.6.0a3
+      - uses: mohamedmoatazsec/mintmap@e9bd201dad238261948adf832f99306cfa2cc425 # v0.6.0a3
         with:
           project-dir: .
